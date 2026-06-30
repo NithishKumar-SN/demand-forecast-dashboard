@@ -1,65 +1,207 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+import { useEffect, useMemo, useState } from "react";
+import TableGrid from "./components/dashboards/TableGrid";
+import DashboardHeader from "./components/dashboards/DashboardHeader";
+import FilterPanel from "./components/dashboards/FilterPanel";
+import KPICards from "./components/dashboards/KPICards";
+import Charts from "./components/dashboards/Charts";
+
+export interface ForecastRow {
+    "Division Group": string;
+    U_Division: string;
+    U_Department: string;
+    U_Section: string;
+    "Attirbute1  Name"?: string;
+    "Attribute 1 Value"?: string;
+    "Attirbute 2  Name"?: string;
+    "Attribute 2 Value"?: string;
+
+    Record_Count: string;
+
+    A?: string;
+    B?: string;
+    C?: string;
+    D?: string;
+}
+
+export default function Dashboard() {
+    const [rows, setRows] = useState<ForecastRow[]>([]);
+
+    const [divisionGroup, setDivisionGroup] = useState("");
+    const [division, setDivision] = useState("");
+    const [department, setDepartment] = useState("");
+    const [section, setSection] = useState("");
+
+    useEffect(() => {
+        const loadData = async () => {
+            const res = await fetch("/api/forecast");
+            const data = await res.json();
+
+            console.log("First Row:");
+            console.log(data[0]);
+
+            console.log(data[0].Record_Count);
+            console.log(data[0].A);
+            console.log(data[0].B);
+            console.log(data[0].C);
+            console.log(data[0].D);
+
+            setRows(data);
+        };
+
+        loadData();
+    }, []);
+
+    /* -----------------------------
+       Dropdown Values
+    ------------------------------*/
+
+    const divisionGroups = useMemo(
+        () => [...new Set(rows.map((r) => r["Division Group"]))],
+        [rows]
+    );
+
+    const divisions = useMemo(() => {
+        return [
+            ...new Set(
+                rows
+                    .filter(
+                        (r) =>
+                            !divisionGroup ||
+                            r["Division Group"] === divisionGroup
+                    )
+                    .map((r) => r.U_Division)
+            ),
+        ];
+    }, [rows, divisionGroup]);
+
+    const departments = useMemo(() => {
+        return [
+            ...new Set(
+                rows
+                    .filter(
+                        (r) =>
+                            (!divisionGroup ||
+                                r["Division Group"] === divisionGroup) &&
+                            (!division || r.U_Division === division)
+                    )
+                    .map((r) => r.U_Department)
+            ),
+        ];
+    }, [rows, divisionGroup, division]);
+
+    const sections = useMemo(() => {
+        return [
+            ...new Set(
+                rows
+                    .filter(
+                        (r) =>
+                            (!divisionGroup ||
+                                r["Division Group"] === divisionGroup) &&
+                            (!division || r.U_Division === division) &&
+                            (!department ||
+                                r.U_Department === department)
+                    )
+                    .map((r) => r.U_Section)
+            ),
+        ];
+    }, [rows, divisionGroup, division, department]);
+
+    /* -----------------------------
+       Filtered Data
+    ------------------------------*/
+
+    const filteredRows = useMemo(() => {
+        return rows.filter((r) => {
+            return (
+                (!divisionGroup ||
+                    r["Division Group"] === divisionGroup) &&
+                (!division || r.U_Division === division) &&
+                (!department || r.U_Department === department) &&
+                (!section || r.U_Section === section)
+            );
+        });
+    }, [
+        rows,
+        divisionGroup,
+        division,
+        department,
+        section,
+    ]);
+
+    /* -----------------------------
+       KPI
+    ------------------------------*/
+
+    const totalRecords = filteredRows.reduce((sum, row: any) => {
+        const value = parseInt(
+            String(row.Record_Count).replace(/,/g, "").trim(),
+            10
+        );
+
+        return sum + (Number.isNaN(value) ? 0 : value);
+    }, 0);
+
+    const totalDivisions = new Set(
+        filteredRows.map((r) => r.U_Division)
+    ).size;
+
+    const totalDepartments = new Set(
+        filteredRows.map((r) => r.U_Department)
+    ).size;
+
+    const totalSections = new Set(
+        filteredRows.map((r) => r.U_Section)
+    ).size;
+
+    /* -----------------------------
+       Clear Filters
+    ------------------------------*/
+
+    const clearFilters = () => {
+        setDivisionGroup("");
+        setDivision("");
+        setDepartment("");
+        setSection("");
+    };
+
+    return (
+        <main className="min-h-screen bg-slate-100">
+
+            <DashboardHeader />
+
+            <div className="mx-auto max-w-7xl px-8 pb-10">
+
+                <FilterPanel
+                    divisionGroups={divisionGroups}
+                    divisions={divisions}
+                    departments={departments}
+                    sections={sections}
+                    divisionGroup={divisionGroup}
+                    division={division}
+                    department={department}
+                    section={section}
+                    setDivisionGroup={setDivisionGroup}
+                    setDivision={setDivision}
+                    setDepartment={setDepartment}
+                    setSection={setSection}
+                    clearFilters={clearFilters}
+                />
+
+                <KPICards
+                    totalRecords={totalRecords}
+                    totalDivisions={totalDivisions}
+                    totalDepartments={totalDepartments}
+                    totalSections={totalSections}
+                />
+
+                <Charts rows={filteredRows} />
+
+                <TableGrid rows={filteredRows} />
+
+            </div>
+
+        </main>
+    );
 }
